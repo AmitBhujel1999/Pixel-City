@@ -4838,7 +4838,10 @@ function problemsTick(){
     if(!t.l){t.fire=t.sick=t.trash=t.crime=0;continue}
     /* trash */
     t.trash=Math.min(100,(t.trash||0)+t.l*(t.t===T.IND?0.9:0.55)*(0.6+Math.random()*0.8)*Math.min(1,0.25+S.pop/400));
-    if(garbC[i]){if(t.trash>25&&!t.cg&&go('garbage',6)){t.cg=1;if(!dispatch('garbage',T.GARB,i))t.cg=0}}else t.cg=0;
+    if(garbC[i]){if(t.trash>25&&!t.cg&&go('garbage',6)){t.cg=1;if(!dispatch('garbage',T.GARB,i))t.cg=0}
+      /* regular kerbside rounds: with enough garbage capacity, bins on covered streets also get emptied on schedule
+         (big cities have more full bins than the visible trucks can reach) */
+      else if(t.trash>40&&U.gb&&U.gb.coll>=U.gb.make*0.9&&Math.random()<0.06){t.trash=0;t.cg=0}}else t.cg=0;
     /* sickness */
     if(t.t===T.RES){if(!t.sick){if(Math.random()<0.0011*t.l*(1+pollV[i]/60))t.sick=1}
       else{t.sick++;if(healthC[i]&&t.sick<=45){if(!t.ch&&go('ambulance',3)){t.ch=1;if(!dispatch('ambulance',T.HOSP,i))t.ch=0}}

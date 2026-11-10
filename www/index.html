@@ -11836,16 +11836,27 @@ function lotBays(g,s,R,fill,big){const W=s.x1-s.x0,D=s.z1-s.z0,alongX=W>=D,len=a
 function lotMakeRoom(g){const b=new THREE.Box3(),keep=[],move=[];g.updateMatrixWorld(true);
   for(const m of g.children){b.setFromObject(m);if(b.isEmpty()||b.max.y<LY0+0.02)keep.push(m);else move.push(m)}
   const sub=new THREE.Group();for(const m of move)sub.add(m);sub.scale.set(0.7,1,0.7);sub.position.z=-0.47*0.3;g.add(sub)}
+/* low-density homes (houses and villas): a rendered compound wall round the lot with a coping on top, a gate gap
+   with pillars at the driveway (gx) on the road side; sides blocked by the building are skipped piece by piece */
+function lotWall(g,gx){const F=lotFree(g),E=0.475,H=0.055,T2=0.014,C='#e7e2d7',CP='#b5aea2',GW=0.11;
+  const run=(a0,a1,fixed,alongX)=>{const n=Math.max(1,Math.round((a1-a0)/0.19)),st=(a1-a0)/n;let s0=null;
+    const put=(u0,u1)=>{const L=u1-u0,c=(u0+u1)/2;if(L<0.03)return;if(alongX){box(g,C,L,H,T2,c,LY0,fixed,true);box(g,CP,L+0.006,0.008,T2+0.008,c,LY0+H,fixed,false)}
+      else{box(g,C,T2,H,L,fixed,LY0,c,true);box(g,CP,T2+0.008,0.008,L+0.006,fixed,LY0+H,c,false)}};
+    for(let k=0;k<=n;k++){const u0=a0+k*st,u1=u0+st,ok=k<n&&(alongX?F.free(u0,u1,fixed-0.02,fixed+0.02):F.free(fixed-0.02,fixed+0.02,u0,u1));
+      if(ok&&s0===null)s0=u0;if(!ok&&s0!==null){put(s0,u0);s0=null}}};
+  run(-E,E,-E,true);run(-E,E,-E,false);run(-E,E,E,false);
+  const g0=Math.max(-E,gx-GW),g1=Math.min(E,gx+GW);run(-E,g0,E,true);run(g1,E,E,true);
+  for(const px of[g0,g1])if(px>-E+0.02&&px<E-0.02&&F.free(px-0.02,px+0.02,E-0.02,E+0.02))box(g,CP,0.026,H+0.02,0.026,px,LY0,E,true)}
 function lotParking(g,tl){if(!tl||!tl.l||(tl.t!==T.RES&&tl.t!==T.COM&&tl.t!==T.IND))return;const R=mulberry32((tl.seed|0)^0x5bd1e995);let F=lotFree(g);
   const roomy=tl.t===T.COM?tl.l<=2&&(tl.s|0)<10:tl.t===T.IND?tl.l<=2:(tl.s|0)===0&&tl.l===2;
   if(roomy&&!lotStrip(F,0.2)&&!bigDims(tl.t,tl.l)){lotMakeRoom(g);F=lotFree(g)}
-  if(tl.t===T.RES){const flats=tl.l>=3||((tl.s|0)===0&&tl.l>=2);
-    if(!flats){/* house: driveway from the road to a garage beside the house */const s=lotStrip(F,0.17);if(!s||s.side==='b')return;
+  if(tl.t===T.RES){const lowD=(tl.s|0)===1,flats=tl.l>=3||((tl.s|0)===0&&tl.l>=2);
+    if(!flats){/* house: driveway from the road to a garage beside the house */const s=lotStrip(F,0.17);if(!s||s.side==='b'){if(lowD)lotWall(g,0);return}
       const sideStrip=s.side==='l'||s.side==='r',x=sideStrip?(s.x0+s.x1)/2:(R()<0.5?-0.3:0.3);if(!sideStrip&&!F.free(x-0.09,x+0.09,0.1,0.47))return;
       box(g,'#b7b2a8',0.16,0.005,sideStrip?0.94:0.37,x,LY0-0.001,sideStrip?0:0.285,false);
       if(sideStrip&&F.free(x-0.1,x+0.1,-0.45,-0.12)){box(g,'#d8d2c4',0.19,0.13,0.26,x,LY0,-0.3,true);box(g,'#6b6f75',0.21,0.015,0.28,x,LY0+0.13,-0.3,true);box(g,'#e9e6df',0.15,0.1,0.005,x,LY0,-0.168,false)}
-      if(R()<0.75)lotCar(g,x,sideStrip?0.12:0.29,R()<0.5?0:Math.PI,LOTC[(R()*LOTC.length)|0]);return}
-    const s=lotStrip(F,0.2);if(!s)return;lotPave(g,s,'#5d6166');lotBays(g,s,R,0.6);return}
+      if(R()<0.75)lotCar(g,x,sideStrip?0.12:0.29,R()<0.5?0:Math.PI,LOTC[(R()*LOTC.length)|0]);if(lowD)lotWall(g,x);return}
+    const s=lotStrip(F,0.2);if(!s){if(lowD)lotWall(g,0);return}lotPave(g,s,'#5d6166');lotBays(g,s,R,0.6);if(lowD)lotWall(g,s.side==='l'?-0.3:s.side==='r'?0.3:0);return}
   if(tl.t===T.COM){if((tl.s|0)>=10)return;const s=lotStrip(F,0.2);if(!s)return;lotPave(g,s,'#5a5e63');lotBays(g,s,R,0.55);return}
   /* industry: loading yard, a truck backed onto the building, bays for staff cars */
   const s=lotStrip(F,0.24);if(!s)return;lotPave(g,s,'#8f9296');const alongX=s.x1-s.x0>=s.z1-s.z0;

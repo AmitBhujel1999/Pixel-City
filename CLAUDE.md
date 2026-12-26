@@ -361,3 +361,12 @@ edit the PC file by hand.
 - 2026-11-09: the realistic tree update was rolled back at the user's request (lag when zooming / moving the camera on a
   laptop): `tree_*` are the old models again (from `models/tree_*.old.glb`), the `bush` model is removed so `shrub()`
   draws its old ball. `trees_real.py` is kept but not used.
+
+## Rendering speed and surface detail (2026-12-26)
+- Shadows: `MeshDepthMaterial` never gets the `viewMatrix` uniform from three r128, so `terrShader` gives depth shaders their own `shadV`. Without it every caster collapses and no shadow is drawn. Light levels (`GFXP` sunK / hemiK) are tuned with shadows visible.
+- Shadow cache `SHC`: still casters have `castShadow=false` + `userData.cs=true` and are drawn into `SHC.st` only when due; each frame it is copied into the light's map and moving casters are drawn on top. Anything that changes still casters must do `SHC.v++`. WebGL1 draws all casters every frame.
+- `chunkDraw()` runs before each render: tall parts first, near blocks first (`object.sz` in the opaque sort) and draw ranges that skip triangles thinner than 1/5 pixel (`triClass`, `geometry.userData.end`). `chunkFit` keeps chunk bounding spheres tight.
+- `lodFlush` swaps the nearest blocks first. `imShow(mesh,n)` sets the count of an instanced mesh and uploads only what is used. `netLamps` draws all network traffic lamps as one mesh. Vehicles off screen are not drawn.
+- `detShader(mat,key,glsl,body)` adds the shared noise picture `DETT` and the varyings vDP / vDT / vDN. Call it only after the `Material.prototype.onBeforeCompile` hook is defined (it needs `tW_`). Users: `surfD` (VCOL, zone models), `roadD`, pavement, ground, landscape (`rockD`).
+- `roomGlass(mat)`: interior mapping (`roomD`) for `archGlass`, `mdGlass` and the zone glass.
+- Water mirror `REFL` / `reflTick`: mirrored camera, small target, only while water is on screen, every 4th / 2nd / 1st frame on Low / Normal / Ultra. `skyCubeTick` repaints the glass sky cube when the sky colours change.

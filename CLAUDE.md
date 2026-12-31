@@ -72,11 +72,20 @@ edit the PC file by hand.
 
 ## Roads and river sit in the land
 
-- Roads stand 0.06 (sidewalks 0.075) above the ground; every logic height (cars, `surfY`) assumes that, so the road is
-  not lowered. Instead a grass verge (`VERGE` colour) slopes from the road's outer edge down to the ground: in
-  `netRoadStrip` for network roads and in the `T.ROAD` case of `buildTile` for tile roads (open sides only).
-  Network verges (0.2 wide) use `groundMat` with world-mapped uv (`netGroundUV`), not the flat `VERGE` colour: the
-  dark flat strip read as a wall under a floating road (user report 2026-10-27).
+- Roads, lots and ground are drawn at one level (2026-12-31). Road parts are still MODELLED with the surface at 0.06 and
+  walks at 0.075. `roadSink` / `roadY` lower the baked parts of road and rail tiles and decks to the lot height (0.03), and
+  `sinkY` in the shared vertex shader (`TGLSL`) then squashes everything below 0.028 and moves the rest down 0.025.
+  Anything new that stands or moves on a road and is not baked with its tile needs `roadY(y)`. Ramps add their lift with
+  `roadL` so the slope has no kink. `lotOffRoad` / `lotClip` cut park and service lots where a wide road covers them.
+- Ramps: `rampU` (even grade, short bends), length up to `NETRX`, shortened by `netRampL` before a road below. Tile
+  ownership still uses the old short ramp (`netH0`), so old saves keep their tiles. Vehicles pitch with the slope (`c.sv`).
+- Dead ends stop at the road's own width with a half-round end. Roundabouts work on network junctions of streets and
+  avenues (`netRbFit`, `netRbR`). Road tool: guides (`netGuide`), undo (`netUndo`, Ctrl+Z).
+- Start: `buildAll` for the first city is sliced by `bootBuild`, so the loading bar (`lsProg`) shows real progress.
+- Driving through network junctions: `netTurn` builds one curve `c.tq` from the approach lane to the exit lane (longer than
+  the one-unit junction tile), `netTurnU` maps tile progress onto it, speed follows its tightest bend. `netStopD` is where a
+  vehicle waits (behind the stop line). Lane changes are S-curves (`c.ld0`, `c.ldp`) and wait while `c.tq` is active.
+  Leftover distance at a tile end is carried as distance, not as a share of the next tile.
 - Boats float on the water grid level (`watLevelAt`), hidden where the river is blocked; bridge piers reach -0.3.
 
 ## Water: one simulated grid for river, sea, lakes and dug channels
@@ -216,6 +225,15 @@ edit the PC file by hand.
 - Junction drawing: where two highway arms run straight through a node (merge, split), the junction is highway asphalt
   and keeps the through lane lines, with a dashed edge on the side where the other road joins.
 
+### Version 2 (`G.hw.d === 2`, new cities since 2026-12-31)
+
+- `hwRamps2`: highway nearly straight, moved up to 2.6 away from the river (`hwZf`), all ramps on the outer sides, the two
+  of the far carriageway on a high deck (`sg.h` 0.62, own ramp lengths `r0 l0 r1 l1`), five arms at a roundabout, tree avenue
+  to the glowing end. Cities with `d: 1` keep the old layout.
+- Five arms and four neighbour tiles: one-way roads share a tile in opposite directions, so `NET.FW` (any road runs this way)
+  overrides `NET.OW`. Beside merges roads share tiles: use `netStepC` / `netPortH` / `netPortG` (they follow the vehicle's
+  route), not `netStep` / `netPort`, for anything about one vehicle.
+
 ## Roads department and road wear
 
 - `G.rwear` {tile: wear 0..1} grows each month in `rdMonth` (monthEnd wrapper): base + traffic (`jam`), dirt x1.6, highway
@@ -276,6 +294,11 @@ edit the PC file by hand.
   mid-block, after a kerb wait with head turns (`p.look`); `p.sideF` slides across the road. Side-step oncoming walkers
   on the same tile and side (`PDG`). 22% of walkers bring a companion (`c.lead`, drawn beside the leader, not an agent,
   removed with it via `p.dead`). `p.phone` raises the right arm.
+
+- Skeleton (2026-12-31): `pedGait` advances the step cycle by the distance really walked, `pedFoot` gives the foot path,
+  `pedBody` poses pelvis, spine, neck, shoulders, elbows, hips, knees and ankles (two-bone leg IK). `p.gm` moving, `p.gr` run
+  blend. Speeds are true to size (walk 1.5-2 m/s, run 3.5-4.5 m/s). `p.jog` joggers, `p.run` rain, storm, children.
+  Parts are still drawn from their modelled joint, so `jPut` shifts them to the bone.
 
 ## Mayor's game (goals, advisors, elections, neighbours, festivals, achievements, hard mode)
 
